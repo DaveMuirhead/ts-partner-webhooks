@@ -1,0 +1,15 @@
+{
+  "eventId": "evt_1002",
+  "type": "animal.added",
+  "occurredAt": "2026-12-12T15:05:00Z",
+  "data": {
+    "residentId": "res_42",
+    "animal": {
+      "kind": "household_pet",
+      "name": "Pickles",
+      "species": "other",
+      "breed": "Holland Lop rabbit",
+      "weight": { "quantity": 4, "unit": "lb" }
+    }
+  }
+}

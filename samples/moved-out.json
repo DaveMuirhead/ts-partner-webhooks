@@ -1,0 +1,6 @@
+{
+  "eventId": "evt_1003",
+  "type": "resident.moved_out",
+  "occurredAt": "2027-01-31T16:00:00Z",
+  "data": { "residentId": "res_42", "moveOutDate": "2027-01-31" }
+}

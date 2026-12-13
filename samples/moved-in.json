@@ -1,0 +1,31 @@
+{
+  "eventId": "evt_1001",
+  "type": "resident.moved_in",
+  "occurredAt": "2026-12-12T14:30:00Z",
+  "data": {
+    "residentId": "res_42",
+    "unitId": "unit_7B",
+    "animals": [
+      {
+        "kind": "household_pet",
+        "name": "Biscuit",
+        "species": "dog",
+        "breed": "Labrador",
+        "weight": { "quantity": 72, "unit": "lb" }
+      },
+      {
+        "kind": "household_pet",
+        "name": "Miso",
+        "species": "cat",
+        "breed": "Domestic shorthair",
+        "weight": { "quantity": 4.1, "unit": "kg" }
+      },
+      {
+        "kind": "assistance_animal",
+        "name": "Juniper",
+        "species": "dog",
+        "documentationUrl": "https://example.com/docs/juniper.pdf"
+      }
+    ]
+  }
+}
