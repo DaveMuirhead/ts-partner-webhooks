@@ -1,4 +1,4 @@
 node_modules/
 .env
 generated/
-src/scratch.ts
+scratch/
