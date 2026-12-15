@@ -1,54 +1,17 @@
 import { describe, it, expect } from "vitest";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { PartnerEventSchema } from "../../src/domain/events";
-
-const loadSample = (name: string): unknown => {
-  return JSON.parse(
-    readFileSync(join(import.meta.dirname, "../../samples", name), "utf8"),
-  );
-};
+import { parseSample, setAt, removeAt } from "../helpers";
 
 describe("valid payload parses successfully", () => {
   it.each(["moved-in.json", "animal-added.json", "moved-out.json"])(
     "%s",
     (name) => {
-      const sample = loadSample(name);
+      const sample = parseSample(name);
       const result = PartnerEventSchema.safeParse(sample);
       expect(result.success).toBe(true);
     },
   );
 });
-
-type Json = Record<string, unknown>;
-type Path = (string | number)[];
-
-const parentOf = (
-  obj: unknown,
-  path: Path,
-): { parent: Json; key: string | number } => {
-  let parent = obj as Json;
-  for (const key of path.slice(0, -1)) {
-    parent = parent[key] as Json;
-  }
-  return { parent, key: path.at(-1)! };
-};
-
-const setAt = (
-  obj: unknown,
-  path: Path,
-  value: unknown,
-): unknown => {
-  const { parent, key } = parentOf(obj, path);
-  parent[key] = value;
-  return obj;
-};
-
-const removeAt = (obj: unknown, path: Path): unknown => {
-  const { parent, key } = parentOf(obj, path);
-  delete parent[key];
-  return obj;
-};
 
 describe("invalid payloads are rejected at the right path", () => {
   it.each([
@@ -103,7 +66,7 @@ describe("invalid payloads are rejected at the right path", () => {
     },
   ])("$why", ({ file, path, value, code }) => {
     const result = PartnerEventSchema.safeParse(
-      setAt(loadSample(file), path, value),
+      setAt(parseSample(file), path, value),
     );
     if (result.success) throw new Error("expected validation to fail");
     expect(result.error.issues[0]?.path).toEqual(path);
@@ -139,7 +102,7 @@ describe("payloads with missing fields are rejected", () => {
     },
   ])("$why", ({ file, path, code }) => {
     const result = PartnerEventSchema.safeParse(
-      removeAt(loadSample(file), path),
+      removeAt(parseSample(file), path),
     );
     if (result.success) throw new Error("expected validation to fail");
     expect(result.error.issues[0]?.path).toEqual(path);
