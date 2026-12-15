@@ -3,6 +3,7 @@ import type { EventStore, StoredEvent } from "../storage/eventStore";
 import { PartnerSchema } from "../domain/partners";
 import { toIssues } from "./validation";
 import { PartnerEventSchema } from "../domain/events";
+import { processEvent } from "../processing/processEvent";
 
 type WebhookRoutesOptions = { store: EventStore };
 
@@ -37,21 +38,23 @@ export const webhookRoutes: FastifyPluginAsync<WebhookRoutesOptions> = async (
           duplicate: true,
         });
       }
+      const partnerEvent = partnerEventResult.data;
 
       const stored: StoredEvent = {
         eventId,
         partner: partnerResult.data,
-        event: partnerEventResult.data,
+        event: partnerEvent,
         status: "received",
         attempts: 0,
         receivedAt: new Date(),
       };
       await opts.store.save(stored);
 
-      // 5. reply.code(202) and return { eventId }
-      return reply.code(202).send({
-        eventId: eventId,
-      });
+      const outcomes = processEvent(partnerEvent);
+      // TODO: the status of the event needs to transition once it is processed
+      request.log.info({ eventId, outcomes }, "event processed");
+
+      return reply.code(202).send({ eventId });
     },
   );
 };
