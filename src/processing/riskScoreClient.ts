@@ -3,6 +3,7 @@ import type { RiskScore } from "../domain/risks";
 import { setTimeout as sleep } from "node:timers/promises";
 import { PermanentError, TransientError } from "./errors";
 import { computeRiskScore } from "../domain/fees";
+import { toPounds } from "../domain/weight";
 
 const randomInt = (
   min: number,
@@ -14,15 +15,15 @@ export const fetchRiskScore = async (
   pet: HouseholdPet,
   options: { random?: () => number; signal?: AbortSignal } = {},
 ): Promise<RiskScore> => {
-  if (pet.species === "other") {
-    throw new PermanentError(
-      `risk scoring not supported for species "${pet.species}"`,
-    );
+  // some vendor logic
+  const petLb = toPounds(pet.weight);
+  if (petLb > 300) {
+    throw new PermanentError(`pet weights greater than 300lb are not accepted`);
   }
   const random = options.random ?? Math.random;
   const roll = random();
   const delayMs = randomInt(200, 800, random);
-  
+
   if (roll < 0.05) {
     await sleep(60 * 60 * 1000, undefined, { signal: options.signal }); // effectively hung
     throw new TransientError("risk score service did not respond");

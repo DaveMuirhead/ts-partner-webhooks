@@ -4,11 +4,16 @@ import { PermanentError, TransientError } from "../../src/processing/errors";
 import { pet } from "../helpers";
 
 describe("fetchRiskScore", () => {
-  it("rejects with PermanentError for species 'other'", async () => {
-    const other = pet({
-      species: "other",
+  it("rejects with PermanentError when pet weight is invalid", async () => {
+    const pet1 = pet({
+      weight: { quantity: 301, unit: "lb" },
     });
-    await expect(fetchRiskScore(other)).rejects.toBeInstanceOf(PermanentError);
+    await expect(fetchRiskScore(pet1)).rejects.toBeInstanceOf(PermanentError);
+
+    const pet2 = pet({
+      weight: { quantity: 137, unit: "kg" },
+    });
+    await expect(fetchRiskScore(pet2)).rejects.toBeInstanceOf(PermanentError);
   });
 
   it("resolves with computed score when random in 0.9", async () => {

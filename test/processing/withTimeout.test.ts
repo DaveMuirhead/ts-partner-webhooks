@@ -24,7 +24,9 @@ describe("withTimeout", () => {
   it("passes through a PermanentError raised before the timeout", async () => {
     await expect(
       withTimeout(50, (signal) =>
-        fetchRiskScore(pet({ species: "other" }), { signal }),
+        fetchRiskScore(pet({ weight: { quantity: 301, unit: "lb" } }), {
+          signal,
+        }),
       ),
     ).rejects.toBeInstanceOf(PermanentError);
   });
