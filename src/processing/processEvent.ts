@@ -5,13 +5,10 @@ import type {
   ResidentMovedInEvent,
   ResidentMovedOutEvent,
 } from "../domain/events";
-import {
-  computeRiskScore,
-  monthlyPetFee,
-  type RiskScore,
-} from "../domain/fees";
+import { computeRiskScore, monthlyPetFee } from "../domain/fees";
 import type { Money } from "../domain/money";
 import { assertNever } from "../utils/assertNever";
+import type { RiskScore } from "../domain/risks";
 
 export type AnimalOutcome =
   | { kind: "scored"; name: string; score: RiskScore; monthlyFee: Money }
