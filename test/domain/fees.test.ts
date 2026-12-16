@@ -1,11 +1,8 @@
 import { describe, it, expect } from "vitest";
 import type { AssistanceAnimal, HouseholdPet } from "../../src/domain/animals";
-import {
-  computeRiskScore,
-  monthlyPetFee,
-  type RiskScore,
-} from "../../src/domain/fees";
+import { computeRiskScore, monthlyPetFee } from "../../src/domain/fees";
 import { usd } from "../../src/domain/money";
+import type { RiskScore } from "../../src/domain/risks";
 
 const pet = (overrides: Partial<HouseholdPet> = {}): HouseholdPet => ({
   kind: "household_pet",

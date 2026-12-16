@@ -2,8 +2,7 @@ import { assertNever } from "../utils/assertNever";
 import type { HouseholdPet } from "./animals";
 import { usd, type Money } from "./money";
 import { toPounds } from "./weight";
-
-export type RiskScore = 1 | 2 | 3 | 4 | 5;
+import type { RiskScore } from "./risks";
 
 const bands = [
   { underLbs: 25, score: 5 },
