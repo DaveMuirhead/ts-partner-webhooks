@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import type { HouseholdPet } from "../src/domain/animals";
 
 export const readSample = (name: string): string =>
   readFileSync(join(import.meta.dirname, "../samples", name), "utf8");
@@ -31,3 +32,12 @@ export const removeAt = (obj: unknown, path: Path): unknown => {
   delete parent[key];
   return obj;
 };
+
+export const pet = (overrides: Partial<HouseholdPet> = {}): HouseholdPet => ({
+  kind: "household_pet",
+  name: "Biscuit",
+  species: "dog",
+  breed: "Labrador",
+  weight: { quantity: 40, unit: "lb" },
+  ...overrides,
+});

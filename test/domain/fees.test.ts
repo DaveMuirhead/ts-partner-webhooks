@@ -1,17 +1,9 @@
 import { describe, it, expect } from "vitest";
-import type { AssistanceAnimal, HouseholdPet } from "../../src/domain/animals";
+import type { AssistanceAnimal } from "../../src/domain/animals";
 import { computeRiskScore, monthlyPetFee } from "../../src/domain/fees";
 import { usd } from "../../src/domain/money";
 import type { RiskScore } from "../../src/domain/risks";
-
-const pet = (overrides: Partial<HouseholdPet> = {}): HouseholdPet => ({
-  kind: "household_pet",
-  name: "Biscuit",
-  species: "dog",
-  breed: "Labrador",
-  weight: { quantity: 40, unit: "lb" },
-  ...overrides,
-});
+import { pet } from "../helpers";
 
 const juniper: AssistanceAnimal = {
   kind: "assistance_animal",
