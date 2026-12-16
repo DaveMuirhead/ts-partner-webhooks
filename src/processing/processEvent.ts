@@ -1,27 +1,39 @@
-import type { Animal } from "../domain/animals";
+import type { Animal, HouseholdPet } from "../domain/animals";
 import type {
   AnimalAddedEvent,
   PartnerEvent,
   ResidentMovedInEvent,
   ResidentMovedOutEvent,
 } from "../domain/events";
-import { computeRiskScore, monthlyPetFee } from "../domain/fees";
+import { monthlyPetFee } from "../domain/fees";
 import type { Money } from "../domain/money";
 import { assertNever } from "../utils/assertNever";
 import type { RiskScore } from "../domain/risks";
+import { withTimeout } from "./withTimeout";
+import { fetchRiskScore } from "./riskScoreClient";
 
 export type AnimalOutcome =
   | { kind: "scored"; name: string; score: RiskScore; monthlyFee: Money }
   | { kind: "sent_to_review"; name: string };
 
-export const processEvent = (event: PartnerEvent): AnimalOutcome[] => {
+export type ScoreFn = (
+  pet: HouseholdPet,
+  signal: AbortSignal,
+) => Promise<RiskScore>;
+
+const defaultScore: ScoreFn = (pet, signal) => fetchRiskScore(pet, { signal });
+
+export const processEvent = async (
+  event: PartnerEvent,
+  score: ScoreFn = defaultScore,
+): Promise<AnimalOutcome[]> => {
   switch (event.type) {
     case "resident.moved_in":
-      return processResidentMovedInEvent(event);
+      return processResidentMovedInEvent(event, score);
     case "animal.added":
-      return processAnimalAddedEvent(event);
+      return processAnimalAddedEvent(event, score);
     case "resident.moved_out":
-      return processResidentMovedOutEvent(event);
+      return processResidentMovedOutEvent(event, score);
     default:
       return assertNever(event);
   }
@@ -29,28 +41,43 @@ export const processEvent = (event: PartnerEvent): AnimalOutcome[] => {
 
 const processResidentMovedInEvent = (
   event: ResidentMovedInEvent,
-): AnimalOutcome[] => {
-  return event.data.animals.map(assessAnimal);
+  score: ScoreFn,
+): Promise<AnimalOutcome[]> => {
+  return Promise.all(
+    event.data.animals.map((animal) => assessAnimal(animal, score)),
+  );
 };
 
 const processAnimalAddedEvent = (
   event: AnimalAddedEvent,
-): AnimalOutcome[] => {
-  return [assessAnimal(event.data.animal)];
+  score: ScoreFn,
+): Promise<AnimalOutcome[]> => {
+  return Promise.all([assessAnimal(event.data.animal, score)]);
 };
 
 const processResidentMovedOutEvent = (
   event: ResidentMovedOutEvent,
-): AnimalOutcome[] => {
-  return [];
+  _score: ScoreFn,
+): Promise<AnimalOutcome[]> => {
+  return Promise.all([]);
 };
 
-const assessAnimal = (animal: Animal): AnimalOutcome => {
+const assessAnimal = async (
+  animal: Animal,
+  score: ScoreFn,
+): Promise<AnimalOutcome> => {
   switch (animal.kind) {
     case "assistance_animal":
       return { kind: "sent_to_review", name: animal.name };
     case "household_pet": {
-      const riskScore = computeRiskScore(animal);
+      // make a human decide on pets of species 'other'
+      if (animal.species === "other") {
+        return { kind: "sent_to_review", name: animal.name };
+      }
+
+      const riskScore = await withTimeout(2000, (signal) =>
+        score(animal, signal),
+      );
       const monthlyFee = monthlyPetFee(riskScore);
       return {
         kind: "scored",
