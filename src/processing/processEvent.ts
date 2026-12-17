@@ -6,25 +6,13 @@ import type {
   ResidentMovedOutEvent,
 } from "../domain/events";
 import { monthlyPetFee } from "../domain/fees";
-import type { Money } from "../domain/money";
-import { assertNever } from "../utils/assertNever";
+import type { AnimalOutcome } from "../domain/outcomes";
 import type { RiskScore } from "../domain/risks";
-import { withTimeout } from "./withTimeout";
-import { fetchRiskScore } from "./riskScoreClient";
-import { PermanentError, TransientError } from "./errors";
+import { assertNever } from "../utils/assertNever";
 import { errorMessage } from "../utils/errors";
-
-type ReviewReason =
-  "assistance_animal" | "unsupported_species" | "vendor_rejected";
-
-export type AnimalOutcome =
-  | { kind: "scored"; name: string; score: RiskScore; monthlyFee: Money }
-  | {
-      kind: "sent_to_review";
-      name: string;
-      reason: ReviewReason;
-      detail?: string;
-    };
+import { PermanentError, TransientError } from "./errors";
+import { fetchRiskScore } from "./riskScoreClient";
+import { withTimeout } from "./withTimeout";
 
 export type ScoreFn = (
   pet: HouseholdPet,

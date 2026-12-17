@@ -42,7 +42,7 @@ const instantScore: ScoreFn = async (pet) => computeRiskScore(pet);
 
 describe("worker", () => {
   it("a valid event ends done with attempts: 1", async () => {
-    const storedEvent = await saveSample("moved-in.json");
+    const storedEvent = await saveSample("dog-added.json");
 
     const w = makeWorker(instantScore);
     w.enqueue(storedEvent.eventId);
@@ -52,6 +52,14 @@ describe("worker", () => {
     expect(after?.status).toBe("done");
     expect(after?.attempts).toBe(1);
     expect(w.deadLetters).toEqual([]);
+    expect(after?.outcomes).toEqual([
+      {
+        kind: "scored",
+        name: "Smokey",
+        score: 3,
+        monthlyFee: { amountCents: 50 * 100, currency: "USD" },
+      },
+    ]);
   });
 
   it("a score function that fails twice and then succeeds ends done with attempts: 3", async () => {
@@ -103,6 +111,7 @@ describe("worker", () => {
     expect(after?.status).toBe("failed");
     expect(after?.attempts).toBe(6);
     expect(after?.lastError).toBe("failed again");
+    expect(after?.outcomes).toBeUndefined();
     expect(scorer).toHaveBeenCalledTimes(6);
     expect(w.deadLetters).toEqual([storedEvent.eventId]);
     expect(logger.error).toHaveBeenCalledWith(
@@ -132,21 +141,18 @@ describe("worker", () => {
     await vi.advanceTimersByTimeAsync(1_000);
 
     const after = await store.get(storedEvent.eventId);
+    console.log(after);
     expect(after?.status).toBe("done");
     expect(after?.attempts).toBe(1);
+    expect(after?.outcomes).toEqual([
+      {
+        kind: "sent_to_review",
+        name: "Smokey",
+        reason: "vendor_rejected",
+        detail: "end of the road",
+      },
+    ]);
     expect(worker?.deadLetters).toEqual([]);
-    expect(logger.info).toHaveBeenCalledWith(
-      expect.objectContaining({
-        outcomes: [
-          expect.objectContaining({
-            kind: "sent_to_review",
-            reason: "vendor_rejected",
-            detail: "end of the road",
-          }),
-        ],
-      }),
-      "event processed",
-    );
 
     // verify that there are no further attempts
     await vi.advanceTimersByTimeAsync(60_000);

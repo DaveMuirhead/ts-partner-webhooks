@@ -47,6 +47,14 @@ describe("GET /events/:id", () => {
       status: "retrying",
       attempts: 2,
       lastError: "timed out after 2000 ms",
+      outcomes: [
+        {
+          kind: "scored",
+          name: "Smokey",
+          score: 3,
+          monthlyFee: { amountCents: 50 * 100, currency: "USD" },
+        },
+      ],
     });
     await store.save(event);
 
@@ -64,6 +72,14 @@ describe("GET /events/:id", () => {
       attempts: 2,
       lastError: "timed out after 2000 ms",
       receivedAt: "2026-12-12T15:49:00.000Z",
+      outcomes: [
+        {
+          kind: "scored",
+          name: "Smokey",
+          score: 3,
+          monthlyFee: { amountCents: 50 * 100, currency: "USD" },
+        },
+      ],
     });
   });
 });

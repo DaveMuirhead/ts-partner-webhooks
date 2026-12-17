@@ -67,7 +67,7 @@ export const createWorker = (store: EventStore, options: WorkerOptions) => {
 
     try {
       const outcomes = await processEvent(storedEvent.event, options.score);
-      await store.update(eventId, { status: "done" });
+      await store.update(eventId, { status: "done", outcomes: outcomes });
       options.logger.info({ eventId, outcomes }, "event processed");
     } catch (err) {
       // TODO: branch untested now that assessAnimal converts

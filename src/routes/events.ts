@@ -18,12 +18,13 @@ export const eventRoutes: FastifyPluginAsync<EventRoutesOptions> = async (
       });
     }
     return reply.code(200).send({
-        eventId: found.eventId,
-        partner: found.partner,
-        status: found.status,
-        attempts: found.attempts,
-        lastError: found.lastError,
-        receivedAt: found.receivedAt.toISOString()
+      eventId: found.eventId,
+      partner: found.partner,
+      status: found.status,
+      attempts: found.attempts,
+      lastError: found.lastError,
+      receivedAt: found.receivedAt.toISOString(),
+      outcomes: found.outcomes,
     });
   });
 };

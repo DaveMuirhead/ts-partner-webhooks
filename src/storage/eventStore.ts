@@ -1,5 +1,6 @@
 import type { Partner } from "../domain/partners";
 import type { PartnerEvent } from "../domain/events";
+import type { AnimalOutcome } from "../domain/outcomes";
 
 export type EventStatus =
   "received" | "processing" | "retrying" | "done" | "failed";
@@ -12,10 +13,11 @@ export type StoredEvent = {
   attempts: number;
   lastError?: string;
   receivedAt: Date;
+  outcomes?: AnimalOutcome[];
 };
 
 export type MutableEventFields = Partial<
-  Pick<StoredEvent, "status" | "attempts" | "lastError">
+  Pick<StoredEvent, "status" | "attempts" | "lastError" | "outcomes">
 >;
 
 export interface EventStore {
