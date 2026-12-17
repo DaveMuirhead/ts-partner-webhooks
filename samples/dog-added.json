@@ -1,0 +1,15 @@
+{
+  "eventId": "evt_1004",
+  "type": "animal.added",
+  "occurredAt": "2026-12-12T15:05:00Z",
+  "data": {
+    "residentId": "res_42",
+    "animal": {
+      "kind": "household_pet",
+      "name": "Smokey",
+      "species": "dog",
+      "breed": "Bluetick Coonhound",
+      "weight": { "quantity": 60, "unit": "lb" }
+    }
+  }
+}
