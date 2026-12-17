@@ -1,7 +1,8 @@
 import type { Partner } from "../domain/partners";
 import type { PartnerEvent } from "../domain/events";
 
-export type EventStatus = "received" | "processing" | "done" | "failed";
+export type EventStatus =
+  "received" | "processing" | "retrying" | "done" | "failed";
 
 export type StoredEvent = {
   eventId: string;

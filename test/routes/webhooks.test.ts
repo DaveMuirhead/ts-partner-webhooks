@@ -6,10 +6,20 @@ import { setAt, parseSample, readSample } from "../helpers";
 
 let store: InMemoryEventStore;
 let app: App;
+let enqueued: string[];
 
 beforeEach(async () => {
   store = new InMemoryEventStore();
-  app = await buildApp({ store }, { logger: false });
+  enqueued = [];
+  app = await buildApp(
+    {
+      store,
+      enqueue: (id) => {
+        enqueued.push(id);
+      },
+    },
+    { logger: false },
+  );
 });
 
 afterEach(async () => {
@@ -17,7 +27,6 @@ afterEach(async () => {
 });
 
 describe("POST /webhooks/:partner", () => {
-
   it("accepts a valid event with 202", async () => {
     /*
      * inject sends a fake HTTP request straight into Fastify's request handling,
@@ -32,6 +41,7 @@ describe("POST /webhooks/:partner", () => {
 
     expect(res.statusCode).toBe(202);
     expect(res.json()).toEqual({ eventId: "evt_1001" });
+    expect(enqueued).toEqual(["evt_1001"]);
 
     // prove it's really in the event store
     const stored = await store.get("evt_1001");
@@ -48,6 +58,7 @@ describe("POST /webhooks/:partner", () => {
     });
     expect(res1.statusCode).toBe(202);
     expect(res1.json()).toEqual({ eventId: "evt_1001" });
+    expect(enqueued).toEqual(["evt_1001"]);
 
     const afterRes1 = store.get("evt_1001");
 
@@ -59,6 +70,7 @@ describe("POST /webhooks/:partner", () => {
     });
     expect(res2.statusCode).toBe(200);
     expect(res2.json()).toEqual({ eventId: "evt_1001", duplicate: true });
+    expect(enqueued).toEqual(["evt_1001"]);
 
     const afterRes2 = store.get("evt_1001");
     expect(afterRes1).toEqual(afterRes2);
@@ -73,11 +85,19 @@ describe("POST /webhooks/:partner", () => {
     });
 
     expect(res.statusCode).toBe(404);
-    expect(res.json()).toEqual({ error: "unknown_partner", partner: "notapartner" });
+    expect(res.json()).toEqual({
+      error: "unknown_partner",
+      partner: "notapartner",
+    });
+    expect(enqueued).toEqual([]);
   });
 
   it("invalid body returns 400", async () => {
-    const payload = setAt(parseSample("animal-added.json"), ["data", "animal", "weight", "unit"], "ounces");
+    const payload = setAt(
+      parseSample("animal-added.json"),
+      ["data", "animal", "weight", "unit"],
+      "ounces",
+    );
 
     const res = await app.inject({
       method: "POST",
@@ -88,6 +108,6 @@ describe("POST /webhooks/:partner", () => {
 
     expect(res.statusCode).toBe(400);
     expect(res.json().issues[0].path).toBe("data.animal.weight.unit");
+    expect(enqueued).toEqual([]);
   });
-
 });

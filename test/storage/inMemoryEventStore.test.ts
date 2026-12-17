@@ -1,59 +1,33 @@
-import { describe, it, expect } from "vitest";
-import type { EventStore, StoredEvent } from "../../src/storage/eventStore";
-import { InMemoryEventStore } from "../../src/storage/inMemoryEventStore";
+import { describe, expect, it } from "vitest";
 import { EventNotFoundError } from "../../src/storage/errors";
-
-const makeStoredEvent = (
-  overrides: Partial<StoredEvent> = {},
-): StoredEvent => ({
-  eventId: "evt_123",
-  partner: "entrata",
-  event: {
-    eventId: "evt_123",
-    occurredAt: "2026-12-12T15:05:00Z",
-    type: "resident.moved_in",
-    data: {
-      residentId: "res_123",
-      unitId: "201",
-      animals: [
-        {
-          kind: "household_pet",
-          name: "Brutus",
-          species: "dog",
-          breed: "Italian Maremma",
-          weight: { quantity: 120, unit: "lb" },
-        },
-      ],
-    },
-  },
-  status: "received",
-  attempts: 0,
-  receivedAt: new Date("2026-12-12T15:49:00Z"),
-  ...overrides,
-});
+import type { EventStore } from "../../src/storage/eventStore";
+import { InMemoryEventStore } from "../../src/storage/inMemoryEventStore";
+import { makeStoredEvent, sampleEvent } from "../helpers";
 
 describe("save", () => {
   it("successfully saves event", async () => {
     const store: EventStore = new InMemoryEventStore();
-    const event: StoredEvent = makeStoredEvent();
-    await store.save(event);
-    const found = await store.get(event.eventId);
-    expect(found).toEqual(event);
+    const partnerEvent = sampleEvent("moved-in.json");
+    const storedEvent = makeStoredEvent(partnerEvent);
+    await store.save(storedEvent);
+    const found = await store.get(storedEvent.eventId);
+    expect(found).toEqual(storedEvent);
   });
 
   it("protects saved events from outside mutation", async () => {
     const store: EventStore = new InMemoryEventStore();
-    const event: StoredEvent = makeStoredEvent();
-    await store.save(event);
+    const partnerEvent = sampleEvent("moved-in.json");
+    const storedEvent = makeStoredEvent(partnerEvent);
+    await store.save(storedEvent);
 
-    if (event.event.type !== "resident.moved_in")
+    if (storedEvent.event.type !== "resident.moved_in")
       throw new Error("fixture should be a resident.moved_in event");
-    event.event.data.animals[0]!.name = "Changed";
+    storedEvent.event.data.animals[0]!.name = "Changed";
 
-    const found = await store.get(event.eventId);
+    const found = await store.get(storedEvent.eventId);
     if (found?.event.type !== "resident.moved_in")
       throw new Error("expected a move-in");
-    expect(found.event.data.animals[0]?.name).toBe("Brutus");
+    expect(found.event.data.animals[0]?.name).toBe("Biscuit");
   });
 });
 
@@ -68,9 +42,10 @@ describe("get", () => {
 describe("exists", () => {
   it("returns true for valid key", async () => {
     const store: EventStore = new InMemoryEventStore();
-    const event: StoredEvent = makeStoredEvent();
-    await store.save(event);
-    const found = await store.exists(event.eventId);
+    const partnerEvent = sampleEvent("moved-in.json");
+    const storedEvent = makeStoredEvent(partnerEvent);
+    await store.save(storedEvent);
+    const found = await store.exists(storedEvent.eventId);
     expect(found).toBe(true);
   });
 
@@ -84,21 +59,22 @@ describe("exists", () => {
 describe("update", () => {
   it("allows changes to mutable fields", async () => {
     const store: EventStore = new InMemoryEventStore();
-    const event: StoredEvent = makeStoredEvent();
-    await store.save(event);
-    await store.update(event.eventId, {
+    const partnerEvent = sampleEvent("moved-in.json");
+    const storedEvent = makeStoredEvent(partnerEvent);
+    await store.save(storedEvent);
+    await store.update(storedEvent.eventId, {
       status: "processing",
       attempts: 100,
       lastError: "the last error",
     });
-    const found = await store.get(event.eventId);
+    const found = await store.get(storedEvent.eventId);
     if (found === undefined) {
       throw new Error(
-        `event should not have been undefined for key ${event.eventId}`,
+        `event should not have been undefined for key ${storedEvent.eventId}`,
       );
     }
     expect(found).toEqual({
-      ...event,
+      ...storedEvent,
       status: "processing",
       attempts: 100,
       lastError: "the last error",
@@ -107,40 +83,43 @@ describe("update", () => {
 
   it("changes to one mutable field doesn't affect others", async () => {
     const store: EventStore = new InMemoryEventStore();
-    const event: StoredEvent = makeStoredEvent();
-    await store.save(event);
-    await store.update(event.eventId, {
+    const partnerEvent = sampleEvent("moved-in.json");
+    const storedEvent = makeStoredEvent(partnerEvent);
+    await store.save(storedEvent);
+    await store.update(storedEvent.eventId, {
       status: "processing",
     });
-    const found = await store.get(event.eventId);
+    const found = await store.get(storedEvent.eventId);
     if (found === undefined) {
       throw new Error(
-        `event should not have been undefined for key ${event.eventId}`,
+        `event should not have been undefined for key ${storedEvent.eventId}`,
       );
     }
-    expect(found).toEqual({ ...event, status: "processing" });
+    expect(found).toEqual({ ...storedEvent, status: "processing" });
   });
 
   it("allows lastError to be cleared", async () => {
     const store: EventStore = new InMemoryEventStore();
-    const event: StoredEvent = makeStoredEvent();
-    await store.save(event);
-    await store.update(event.eventId, {
+    const partnerEvent = sampleEvent("moved-in.json");
+    const storedEvent = makeStoredEvent(partnerEvent);
+    await store.save(storedEvent);
+    await store.update(storedEvent.eventId, {
       lastError: undefined,
     });
-    const found = await store.get(event.eventId);
+    const found = await store.get(storedEvent.eventId);
     if (found === undefined) {
       throw new Error(
-        `event should not have been undefined for key ${event.eventId}`,
+        `event should not have been undefined for key ${storedEvent.eventId}`,
       );
     }
-    expect(found).toEqual({ ...event, lastError: undefined });
+    expect(found).toEqual({ ...storedEvent, lastError: undefined });
   });
 
   it("throws on update of unknown event id", async () => {
     const store: EventStore = new InMemoryEventStore();
-    const event: StoredEvent = makeStoredEvent();
-    await store.save(event);
+    const partnerEvent = sampleEvent("moved-in.json");
+    const storedEvent = makeStoredEvent(partnerEvent);
+    await store.save(storedEvent);
     await expect(
       store.update("not_an_id", { status: "done" }),
     ).rejects.toBeInstanceOf(EventNotFoundError);

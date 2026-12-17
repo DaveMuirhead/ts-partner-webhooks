@@ -4,11 +4,12 @@ import Fastify, {
 } from "fastify";
 import type { EventStore } from "./storage/eventStore";
 import { webhookRoutes } from "./routes/webhooks";
+import type { EnqueueOp } from "./routes/webhooks";
 
 export type App = FastifyInstance;
 
 export async function buildApp(
-  deps: { store: EventStore },
+  deps: { store: EventStore; enqueue: EnqueueOp },
   opts: FastifyServerOptions = {},
 ): Promise<App> {
   const app = Fastify({
@@ -20,7 +21,11 @@ export async function buildApp(
     return { status: "ok" };
   });
 
-  await app.register(webhookRoutes, { prefix: "/webhooks", store: deps.store });
+  await app.register(webhookRoutes, {
+    prefix: "/webhooks",
+    store: deps.store,
+    enqueue: deps.enqueue,
+  });
 
   return app;
 }

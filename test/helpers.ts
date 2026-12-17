@@ -1,11 +1,14 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { HouseholdPet } from "../src/domain/animals";
+import type { StoredEvent } from "../src/storage/eventStore";
+import { PartnerEventSchema, type PartnerEvent } from "../src/domain/events";
 
 export const readSample = (name: string): string =>
   readFileSync(join(import.meta.dirname, "../samples", name), "utf8");
 
-export const parseSample = (name: string): unknown => JSON.parse(readSample(name));
+export const parseSample = (name: string): unknown =>
+  JSON.parse(readSample(name));
 
 type Json = Record<string, unknown>;
 type Path = (string | number)[];
@@ -41,3 +44,19 @@ export const pet = (overrides: Partial<HouseholdPet> = {}): HouseholdPet => ({
   weight: { quantity: 40, unit: "lb" },
   ...overrides,
 });
+
+export const makeStoredEvent = (
+  event: PartnerEvent,
+  overrides: Partial<Omit<StoredEvent, "eventId" | "event">> = {},
+): StoredEvent => ({
+  eventId: event.eventId, // always taken from the event so they can't diverge
+  event,
+  partner: "entrata",
+  status: "received",
+  attempts: 0,
+  receivedAt: new Date("2026-12-12T15:49:00Z"),
+  ...overrides,
+});
+
+export const sampleEvent = (name: string): PartnerEvent =>
+  PartnerEventSchema.parse(parseSample(name));

@@ -56,7 +56,7 @@ const processAnimalAddedEvent = (
 };
 
 const processResidentMovedOutEvent = (
-  event: ResidentMovedOutEvent,
+  _event: ResidentMovedOutEvent,
   _score: ScoreFn,
 ): Promise<AnimalOutcome[]> => {
   return Promise.all([]);

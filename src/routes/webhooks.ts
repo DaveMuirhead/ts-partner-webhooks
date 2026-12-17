@@ -3,9 +3,13 @@ import type { EventStore, StoredEvent } from "../storage/eventStore";
 import { PartnerSchema } from "../domain/partners";
 import { toIssues } from "./validation";
 import { PartnerEventSchema } from "../domain/events";
-import { processEvent } from "../processing/processEvent";
 
-type WebhookRoutesOptions = { store: EventStore };
+export type EnqueueOp = (eventId: string) => void;
+
+type WebhookRoutesOptions = {
+  store: EventStore;
+  enqueue: EnqueueOp;
+};
 
 export const webhookRoutes: FastifyPluginAsync<WebhookRoutesOptions> = async (
   app,
@@ -50,9 +54,7 @@ export const webhookRoutes: FastifyPluginAsync<WebhookRoutesOptions> = async (
       };
       await opts.store.save(stored);
 
-      const outcomes = processEvent(partnerEvent);
-      // TODO: the status of the event needs to transition once it is processed
-      request.log.info({ eventId, outcomes }, "event processed");
+      opts.enqueue(eventId);
 
       return reply.code(202).send({ eventId });
     },

@@ -5,7 +5,7 @@ import { InMemoryEventStore } from "../src/storage/inMemoryEventStore";
 describe("GET /health", () => {
   it("returns ok", async () => {
     const app = await buildApp(
-      { store: new InMemoryEventStore() },
+      { store: new InMemoryEventStore(), enqueue: () => {} },
       { logger: false },
     );
 

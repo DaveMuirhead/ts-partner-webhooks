@@ -1,7 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
-import { parseSample } from "../helpers";
+import { sampleEvent } from "../helpers";
 import { processEvent, type ScoreFn } from "../../src/processing/processEvent";
-import { PartnerEventSchema } from "../../src/domain/events";
 import { usd } from "../../src/domain/money";
 import { computeRiskScore } from "../../src/domain/fees";
 
@@ -9,8 +8,7 @@ describe("processEvent", () => {
   const instantScore: ScoreFn = async (pet) => computeRiskScore(pet);
 
   it("resident.moved_in", async () => {
-    const sample = parseSample("moved-in.json");
-    const event = PartnerEventSchema.parse(sample);
+    const event = sampleEvent("moved-in.json");
 
     await expect(processEvent(event, instantScore)).resolves.toEqual([
       { kind: "scored", name: "Biscuit", score: 3, monthlyFee: usd(50) },
@@ -20,8 +18,7 @@ describe("processEvent", () => {
   });
 
   it("animal.added", async () => {
-    const sample = parseSample("animal-added.json");
-    const event = PartnerEventSchema.parse(sample);
+    const event = sampleEvent("animal-added.json");
 
     await expect(processEvent(event, instantScore)).resolves.toEqual([
       { kind: "sent_to_review", name: "Pickles" },
@@ -29,15 +26,13 @@ describe("processEvent", () => {
   });
 
   it("resident.moved_out", async () => {
-    const sample = parseSample("moved-out.json");
-    const event = PartnerEventSchema.parse(sample);
+    const event = sampleEvent("moved-out.json");
 
     await expect(processEvent(event, instantScore)).resolves.toEqual([]);
   });
 
   it("scoring service is only called for household pets that are dogs or cats", async () => {
-    const sample = parseSample("moved-in.json");
-    const event = PartnerEventSchema.parse(sample);
+    const event = sampleEvent("moved-in.json");
 
     const score = vi.fn(instantScore);
     await processEvent(event, score);
@@ -46,8 +41,7 @@ describe("processEvent", () => {
   });
 
   it("scoring service is not called for household pets species 'other'", async () => {
-    const sample = parseSample("animal-added.json");
-    const event = PartnerEventSchema.parse(sample);
+    const event = sampleEvent("animal-added.json");
 
     const score = vi.fn(instantScore);
     await processEvent(event, score);
