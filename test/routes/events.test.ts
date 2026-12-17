@@ -1,0 +1,75 @@
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { buildApp } from "../../src/app";
+import type { App } from "../../src/app";
+import { InMemoryEventStore } from "../../src/storage/inMemoryEventStore";
+import {
+  setAt,
+  parseSample,
+  readSample,
+  makeStoredEvent,
+  sampleEvent,
+} from "../helpers";
+
+let store: InMemoryEventStore;
+let app: App;
+let enqueued: string[];
+
+beforeEach(async () => {
+  store = new InMemoryEventStore();
+  enqueued = [];
+  app = await buildApp(
+    {
+      store,
+      enqueue: (id) => {
+        enqueued.push(id);
+      },
+    },
+    { logger: false },
+  );
+});
+
+afterEach(async () => {
+  await app.close();
+});
+
+describe("GET /events/:id", () => {
+  it("unknown event returns 404 with unknown_event", async () => {
+    const res = await app.inject({
+      method: "GET",
+      url: "/events/notaneventid",
+      headers: { "content-type": "application/json" },
+    });
+
+    expect(res.statusCode).toBe(404);
+    expect(res.json()).toEqual({
+      error: "unknown_event",
+      eventId: "notaneventid",
+    });
+  });
+
+  it("known event returns 200 with event data", async () => {
+    const event = makeStoredEvent(sampleEvent("dog-added.json"), {
+      partner: "realpage",
+      status: "retrying",
+      attempts: 2,
+      lastError: "timed out after 2000 ms",
+    });
+    await store.save(event);
+
+    const res = await app.inject({
+      method: "GET",
+      url: `/events/${event.eventId}`,
+      headers: { "content-type": "application/json" },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({
+      eventId: event.eventId,
+      partner: "realpage",
+      status: "retrying",
+      attempts: 2,
+      lastError: "timed out after 2000 ms",
+      receivedAt: "2026-12-12T15:49:00.000Z",
+    });
+  });
+});
