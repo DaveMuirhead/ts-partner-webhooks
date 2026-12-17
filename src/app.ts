@@ -13,10 +13,7 @@ export async function buildApp(
   deps: { store: EventStore; enqueue: EnqueueOp },
   opts: FastifyServerOptions = {},
 ): Promise<App> {
-  const app = Fastify({
-    logger: true,
-    ...opts,
-  });
+  const app = Fastify(opts);
 
   app.get("/health", async () => {
     return { status: "ok" };
