@@ -70,6 +70,8 @@ export const createWorker = (store: EventStore, options: WorkerOptions) => {
       await store.update(eventId, { status: "done" });
       options.logger.info({ eventId, outcomes }, "event processed");
     } catch (err) {
+      // TODO: branch untested now that assessAnimal converts
+      // PermanentError to sent_to_review outcome
       if (err instanceof PermanentError) {
         deadLetters.push(eventId);
         await store.update(eventId, {

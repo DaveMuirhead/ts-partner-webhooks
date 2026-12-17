@@ -11,10 +11,20 @@ import { assertNever } from "../utils/assertNever";
 import type { RiskScore } from "../domain/risks";
 import { withTimeout } from "./withTimeout";
 import { fetchRiskScore } from "./riskScoreClient";
+import { PermanentError, TransientError } from "./errors";
+import { errorMessage } from "../utils/errors";
+
+type ReviewReason =
+  "assistance_animal" | "unsupported_species" | "vendor_rejected";
 
 export type AnimalOutcome =
   | { kind: "scored"; name: string; score: RiskScore; monthlyFee: Money }
-  | { kind: "sent_to_review"; name: string };
+  | {
+      kind: "sent_to_review";
+      name: string;
+      reason: ReviewReason;
+      detail?: string;
+    };
 
 export type ScoreFn = (
   pet: HouseholdPet,
@@ -39,13 +49,31 @@ export const processEvent = async (
   }
 };
 
-const processResidentMovedInEvent = (
+const processResidentMovedInEvent = async (
   event: ResidentMovedInEvent,
   score: ScoreFn,
 ): Promise<AnimalOutcome[]> => {
-  return Promise.all(
+  const results = await Promise.allSettled(
     event.data.animals.map((animal) => assessAnimal(animal, score)),
   );
+
+  const transient = results.filter(
+    (r): r is PromiseRejectedResult =>
+      r.status === "rejected" && r.reason instanceof TransientError,
+  );
+  if (transient.length > 0) {
+    throw new TransientError(`${transient.length} pet(s) could not be scored`, {
+      cause: new AggregateError(transient.map((r) => r.reason)),
+    });
+  }
+
+  return results.map((result, i): AnimalOutcome => {
+    if (result.status === "fulfilled") {
+      return result.value;
+    }
+
+    throw result.reason;
+  });
 };
 
 const processAnimalAddedEvent = (
@@ -68,16 +96,36 @@ const assessAnimal = async (
 ): Promise<AnimalOutcome> => {
   switch (animal.kind) {
     case "assistance_animal":
-      return { kind: "sent_to_review", name: animal.name };
+      return {
+        kind: "sent_to_review",
+        name: animal.name,
+        reason: "assistance_animal",
+      };
     case "household_pet": {
       // make a human decide on pets of species 'other'
       if (animal.species === "other") {
-        return { kind: "sent_to_review", name: animal.name };
+        return {
+          kind: "sent_to_review",
+          name: animal.name,
+          reason: "unsupported_species",
+        };
       }
 
-      const riskScore = await withTimeout(2000, (signal) =>
-        score(animal, signal),
-      );
+      let riskScore: RiskScore;
+      try {
+        riskScore = await withTimeout(2000, (signal) => score(animal, signal));
+      } catch (err) {
+        if (err instanceof PermanentError) {
+          return {
+            kind: "sent_to_review",
+            name: animal.name,
+            reason: "vendor_rejected",
+            detail: errorMessage(err),
+          };
+        }
+        throw err;
+      }
+
       const monthlyFee = monthlyPetFee(riskScore);
       return {
         kind: "scored",

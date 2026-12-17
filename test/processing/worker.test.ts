@@ -66,8 +66,8 @@ describe("worker", () => {
       .mockRejectedValueOnce(new TransientError("fail 1"))
       .mockRejectedValueOnce(new TransientError("fail 2"));
 
-      const w = makeWorker(scorer);
-      w.enqueue(storedEvent.eventId);
+    const w = makeWorker(scorer);
+    w.enqueue(storedEvent.eventId);
 
     /*
      * advances time by 1000ms in steps, firing timers as their due
@@ -116,7 +116,7 @@ describe("worker", () => {
     expect((await store.get(storedEvent.eventId))?.status).toBe("failed");
   });
 
-  it("a permanent failure ends after one attempt and is dead-lettered", async () => {
+  it("a vendor rejection completes the event with the pet sent to review", async () => {
     const storedEvent = await saveSample("dog-added.json");
 
     vi.useFakeTimers();
@@ -132,21 +132,26 @@ describe("worker", () => {
     await vi.advanceTimersByTimeAsync(1_000);
 
     const after = await store.get(storedEvent.eventId);
-    expect(after?.status).toBe("failed");
+    expect(after?.status).toBe("done");
     expect(after?.attempts).toBe(1);
-    expect(after?.lastError).toBe("end of the road");
-    expect(scorer).toHaveBeenCalledTimes(1);
-    expect(w.deadLetters).toEqual([storedEvent.eventId]);
-    expect(logger.error).toHaveBeenCalledTimes(1);
-    expect(logger.error).toHaveBeenCalledWith(
-      expect.objectContaining({ eventId: storedEvent.eventId }),
-      "permanent processing error",
+    expect(worker?.deadLetters).toEqual([]);
+    expect(logger.info).toHaveBeenCalledWith(
+      expect.objectContaining({
+        outcomes: [
+          expect.objectContaining({
+            kind: "sent_to_review",
+            reason: "vendor_rejected",
+            detail: "end of the road",
+          }),
+        ],
+      }),
+      "event processed",
     );
 
     // verify that there are no further attempts
     await vi.advanceTimersByTimeAsync(60_000);
     expect(scorer).toHaveBeenCalledTimes(1);
-    expect((await store.get(storedEvent.eventId))?.status).toBe("failed");
+    expect((await store.get(storedEvent.eventId))?.status).toBe("done");
   });
 
   it("a missing eventId is logged not thrown", async () => {

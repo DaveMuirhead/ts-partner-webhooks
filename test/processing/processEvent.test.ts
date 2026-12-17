@@ -13,7 +13,7 @@ describe("processEvent", () => {
     await expect(processEvent(event, instantScore)).resolves.toEqual([
       { kind: "scored", name: "Biscuit", score: 3, monthlyFee: usd(50) },
       { kind: "scored", name: "Miso", score: 5, monthlyFee: usd(0) },
-      { kind: "sent_to_review", name: "Juniper" },
+      { kind: "sent_to_review", name: "Juniper", reason: "assistance_animal" },
     ]);
   });
 
@@ -21,7 +21,11 @@ describe("processEvent", () => {
     const event = sampleEvent("animal-added.json");
 
     await expect(processEvent(event, instantScore)).resolves.toEqual([
-      { kind: "sent_to_review", name: "Pickles" },
+      {
+        kind: "sent_to_review",
+        name: "Pickles",
+        reason: "unsupported_species",
+      },
     ]);
   });
 
