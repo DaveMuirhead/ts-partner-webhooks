@@ -1,20 +1,176 @@
-# Overview
+# ts-partner-webhooks
 
-This is a learning project to refresh on TypeScript and its tool chain.
+A learning project to get hands-on with TypeScript, its tool chain and some common libraries/frameworks: a small Node + TypeScript service, without production surrounds, that receives webhook events from property-management partners (think Yardi or Entrata), validates them, acknowledges with 202, and processes them in the background with retries.
 
-The objective is a simple Node + TypeScript service (without production surrounds) that receives webhook events from property-management partners (think Yardi or Entrata), validates them, acknowledges with 202, and processes them in the background with retries.
+## Stack
 
-The stack:
+| Package | Role |
+| --- | --- |
+| fastify | HTTP server |
+| zod | Runtime validation at trust boundaries, and the source of the TypeScript types |
+| pino | Structured JSON logging, shared by Fastify and the worker |
+| typescript | Type checking only (`noEmit`); `tsx` runs the code |
+| tsx | Runs `.ts` directly, with watch mode for development |
+| vitest | Tests, including fake timers for retry and backoff |
+| prettier | Formatting |
 
-* fastify
-* zod
-* typescript
-* tsx
-* vitest
-* @types/node
+Planned:
+ * Prisma + PostgreSQL behind the existing `EventStore` interface.
+ * A NestJS version of the HTTP layer over the same domain code
 
-and maybe I'll swap out an in-memory event store with
+## Project layout
 
-* prisma
-* postgresql
+```
+src/
+  domain/       business types and rules; no framework, no I/O
+  storage/      EventStore contract + in-memory implementation
+  processing/   processEvent, risk score client, timeout, worker, error types
+  routes/       Fastify plugins (webhooks, events) + validation error mapping
+  utils/        assertNever, logger type, errorMessage
+  app.ts        buildApp(deps): wires routes; no port, so tests use app.inject
+  server.ts     composition root: creates logger, store, worker, app; listens; graceful shutdown
+samples/        example payloads, shared by tests and curl
+test/           mirrors src/; helpers.ts holds sample loaders and factories
+```
 
+## Sample Payloads
+
+There are a set of sample payloads in ./samples that are used heavily in the tests, and can be used to exercise the app manually:
+
+| Sample | Description |
+| ------ | ----------- |
+| animal-added.json | An animal.added partner event with a rabbit (which is species 'other') |
+| dog-added.json | An animal.added partner event with a household pet (a dog) |
+| moved-in.json | A resident.moved_in partner event with a mixed collection of pets |
+| moved-out.json | A resident.moved_out partner event |
+
+## Running
+
+```bash
+npm install
+npm run dev          # watch mode, port 3000 (override with PORT)
+npm run check        # type check + all tests
+```
+
+Post one of the event payload samples:
+
+```bash
+curl -i -X POST localhost:3000/webhooks/yardi \
+  -H 'content-type: application/json' --data @samples/moved-in.json
+curl -s localhost:3000/events/evt_1001
+```
+
+## API
+
+### Receive Partner Events
+```
+POST /webhooks/:partner
+```
+
+#### Possible Responses
+* `202 { eventId }` accepted and queued
+* `200 { eventId, duplicate: true }` already received
+* `400 { error: "invalid_event", issues: [{ path, code, message }] }`
+* `404 { error: "unknown_partner" }`
+
+Every event uses one envelope: `eventId`, `type`, `occurredAt` (ISO 8601, UTC) and a `data` object whose shape depends on `type`.
+
+Supported types: `resident.moved_in`, `animal.added`, `resident.moved_out`.
+
+### Look Up Events
+```
+GET /events/:id
+```
+
+#### Possible Responses
+* `200 { eventId, partner, status, attempts, lastError, receivedAt, outcomes }`
+* `404 { error: "unknown_event" }`
+
+### Check Health
+```
+GET /health
+```
+
+#### Possible Responses
+* `200 { status: "ok" }`
+
+
+## Event Processing Flow
+
+1. The webhook route handler sits at a trust boundary, so its job is to
+   * validate the partner (URL) is a known partner
+   * use Zod to validate the event in the body of the request to ensure it matches one of the supported event shapes
+   * enforce idempotency (detect duplicate events by eventId and acknowledge them without reprocessing)
+   * save the event with a `received` status to the `EventStore`
+   * call the `enqueue` operation which usually will be the `enqueue` function of the async event processing worker (see `worker.ts`)
+   * returns HTTP status 202 Accepted
+2. The worker, if in `running` mode, then
+   * pulls an enqueued event ID off its queue
+   * loads the event from the `EventStore`
+   * updates the event with a `processing` status and incremented `attempts` counter in the `EventStore`
+   * and then runs `processEvent`
+3. The `processEvent` function assesses each animal in the event using a scoring function that is injected when the worker is created (defaults to `riskScoreClient.ts` which simulates a sometimes-flaky 3rd party service)
+   * assistance animals and unsupported species are tagged for human review
+   * household pets are scored by the risk service and assigned a monthly fee
+4. Based on the outcomes of the animal assessments, the event is then dispositioned
+   * If the assessments were all successful, the event is saved, with the outcomes and a status of `done` to the `EventStore`
+   * If any of the assessments ran into a transient (retryable) error, the event is marked as `retrying` and is re-enqueued after a delay (full-jitter exponential backoff). After a configurable max number of retries, an event will be marked as `failed` and its ID added to the dead letter list.
+   * If any of the assessments runs into a permanent (non-retryable) error, the pet is marked `sent_to_review` and the event still ends `done`. 
+   * Finally if there are unexpected errors then the event is marked as `failed` and dead-lettered.
+
+Events that are marked `done` but have an animal assessment of `sent_to_review` leaves the pet awaiting a human decision. This reflects the difference between the technical lifecycle of the event (i.e., did it finish processing?), versus the business workflow (i.e., is the pet approved?) which may require an entirely new process with its own lifecycle.
+
+## Decisions
+
+- Webhook endpoint acknowledges fast and processing occurs in the background.
+- Webhook receipt is idempotent by `eventId`. A duplicate webhook returns 200 and is not queued again.
+- `EventStore` is an interface defined in `eventStore.ts` along with the `StoredEvent` and `EventStatus` types it depends on. All methods are async even for the in-memory store so that swapping in a database-backed store is transparent.
+- Dependencies like the store and the enqueue function are passed in, not imported. That allows tests to substitute alternate implementations without resorting to mocking. This approach also promotes loose coupling among components. For example, the webhook route doesn't even know about the async worker - it just receives a well-defined `enqueue` function at creation and knows to call that function.
+- Validation occurs at trust boundaries. Inside of the trust boundary, types can be trusted. Zod is used to parse route params and request bodies and verify that they comply with the defined schemas. Zod schemas are the single source of truth and types are obtained via `z.infer` so that the schema and type cannot drift.
+- It is common for partners to add new/extra fields to their event payloads over time. We probably wouldn't want our integrations to suddenly break because of that, so I used Zod's `object` schema constructor rather than `strictObject`. There are cases where `strictObject` would be the better choice, such as when validating configuration, or when you control both the API endpoint and the API client.
+- Discriminated unions are used everywhere with `assertNever` in each `switch` so adding a variant becomes a compile error at every place that must handle it.
+- I made a number of compiler settings more strict for learning purposes: `strict`, `noUncheckedIndexedAccess`, `noImplicitReturns`, `noUnusedLocals`, `verbatimModuleSyntax`
+- I modeled weight and money as Whole Values and provided conversion functions. If there was a need to do more complicated money math, like proration or discounts, I'd probably reach for Dinero.js.
+- My understanding is that HUD's Fair Housing guidance would not allow an assistance animal to be subjected to scoring and fees, so the types around animals work with the risk scoring service to ensure the compiler simply precludes that possibility.
+- Review reasons are a closed set with a code that automation can key on and detail meant for a human reviewer.
+- Having both `occurredAt` and `receivedAt` timestamps on the stored events would support detection of late or out-of-order delivery.
+- The call to the risk scoring service (which is presumed to be a 3rd party or otherwise external system), is wrapped in `withTimeout` and passes an `AbortSignal` into the call, which allows a hung request to be cancelled.
+- The retry mechanism uses capped, full-jitter exponential backoff so retries spread out instead of arriving in waves.
+- `Promise.allSettled` is used instead of `Promise.all` in the animal assessment so that there's an opportunity to look at the results for each animal and decide if any of the results require retrying or failing the entire batch. Vendor rejections are handled per animal in assessAnimal, so an animal.added and a move-in treat the same pet the same way.
+- Added a small hierarchy of error types rooted in the abstract `ProcessingError` and extended by `TransientError` and `PermanentError`. These two concrete error types drive the whole retry design.
+- Hooked SIGTERM and SIGINT for graceful shutdown. Shutdown closes the HTTP server first so no new events are accepted, then stops the worker, which finishes the in-flight event and cancels pending retries.
+- Tests go through public interfaces only. Randomness is injected, fake timers are used to test retries and factories are used to create test data.
+
+## Testing
+
+General approach to testing:
+- tests use public interfaces only (enqueue/stop, app.inject, the store interface), so internals can change without breaking them
+- randomness and time are controlled: injected random functions, and Vitest fake timers for backoff
+- dependencies are injected rather than mocked at the module level
+- factories build test data (pet, makeStoredEvent, sampleEvent)
+- every "it stopped" test moves the clock further and checks that nothing else happened
+
+By layer, what has tests:
+
+| Layer | How |
+| :--- | :--- |
+Schemas | * Each sample parses <br> * Table-driven invalid cases change one field of a good sample and assert the error's path and code, so a test can't pass by failing for the wrong reason. <br> * Whole value conversion
+Domain Rules | * Score bands at every boundary (including a kilogram case) <br> * The fee table <br> * A type-level test (@ts-expect-error) proving an assistance animal can't be passed to scoring.
+Store | * Copy isolation: changing a returned event, or one already saved, can't alter what's stored.
+Routes | * app.inject with no real port: 202, duplicate, 400 with issue paths, unknown partner and event <br> * a recording enqueue proves only new, valid events get queued.
+Processing | * Injected scoring: instant, failing and partially failing functions <br> * A vi.fn proving review cases never call the vendor.
+Worker | * Fake timers: success, retry then success, the retry limit, a missing event, and stopping (including cancelling a pending retry).
+
+
+## Known limitations
+
+| Limitation here | Production approach |
+| --- | --- |
+| In-memory store; everything is lost on restart | PostgreSQL via Prisma behind the same `EventStore` interface |
+| In-memory queue; pending work is lost on restart | A durable queue (SQS with a dead-letter queue), or a periodic sweep that re-enqueues events stuck in `received`/`retrying` |
+| Check-then-save duplicate detection can race | A unique constraint on `eventId`; treat the constraint violation as "duplicate" |
+| No authentication on webhooks | Verify each partner's HMAC signature |
+| Dead letters are an in-memory list | Persisted, with tooling to inspect and replay |
+| Single worker, one event at a time | Concurrency limit, or several workers sharing a queue |
+| Logs only | Tracing and metrics (e.g. Datadog), including latency of the risk service |
+| A partner sending metric or differently shaped payloads | A per-partner adapter at the boundary that converts to the canonical event shape |
