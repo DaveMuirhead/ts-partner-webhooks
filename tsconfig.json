@@ -16,5 +16,5 @@
     "noUnusedLocals": true,
     "resolveJsonModule": true
   },
-  "include": ["src", "test"]
+  "include": ["src", "test", "prisma7.config.ts"]
 }
