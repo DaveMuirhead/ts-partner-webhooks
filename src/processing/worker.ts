@@ -66,7 +66,10 @@ export const createWorker = (store: EventStore, options: WorkerOptions) => {
     });
 
     try {
-      const outcomes = await processEvent(storedEvent.event, options.score);
+      const outcomes = await processEvent(
+        storedEvent.partnerEvent,
+        options.score,
+      );
       await store.update(eventId, { status: "done", outcomes: outcomes });
       options.logger.info({ eventId, outcomes }, "event processed");
     } catch (err) {

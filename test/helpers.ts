@@ -50,7 +50,7 @@ export const makeStoredEvent = (
   overrides: Partial<Omit<StoredEvent, "eventId" | "event">> = {},
 ): StoredEvent => ({
   eventId: event.eventId, // always taken from the event so they can't diverge
-  event,
+  partnerEvent: event,
   partner: "entrata",
   status: "received",
   attempts: 0,

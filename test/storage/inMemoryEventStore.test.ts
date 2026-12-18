@@ -20,14 +20,14 @@ describe("save", () => {
     const storedEvent = makeStoredEvent(partnerEvent);
     await store.save(storedEvent);
 
-    if (storedEvent.event.type !== "resident.moved_in")
+    if (storedEvent.partnerEvent.type !== "resident.moved_in")
       throw new Error("fixture should be a resident.moved_in event");
-    storedEvent.event.data.animals[0]!.name = "Changed";
+    storedEvent.partnerEvent.data.animals[0]!.name = "Changed";
 
     const found = await store.get(storedEvent.eventId);
-    if (found?.event.type !== "resident.moved_in")
+    if (found?.partnerEvent.type !== "resident.moved_in")
       throw new Error("expected a move-in");
-    expect(found.event.data.animals[0]?.name).toBe("Biscuit");
+    expect(found.partnerEvent.data.animals[0]?.name).toBe("Biscuit");
   });
 });
 

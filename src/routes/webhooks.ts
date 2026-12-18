@@ -47,7 +47,7 @@ export const webhookRoutes: FastifyPluginAsync<WebhookRoutesOptions> = async (
       const stored: StoredEvent = {
         eventId,
         partner: partnerResult.data,
-        event: partnerEvent,
+        partnerEvent: partnerEvent,
         status: "received",
         attempts: 0,
         receivedAt: new Date(),

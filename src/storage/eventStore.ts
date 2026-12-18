@@ -8,7 +8,7 @@ export type EventStatus =
 export type StoredEvent = {
   eventId: string;
   partner: Partner;
-  event: PartnerEvent;
+  partnerEvent: PartnerEvent;
   status: EventStatus;
   attempts: number;
   lastError?: string;
