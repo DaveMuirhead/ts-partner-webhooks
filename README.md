@@ -223,4 +223,5 @@ Worker | * Fake timers: success, retry then success, the retry limit, a missing 
 | Dead letters are an in-memory list | Persisted, with tooling to inspect and replay |
 | Single worker, one event at a time | Concurrency limit, or several workers sharing a queue |
 | Logs only | Tracing and metrics (e.g. Datadog), including latency of the risk service |
+| Partners in schema | Partners are a fixed enum; in production, partner accounts would be data in a table (slug, secret, active flag), each mapped to a code-level integration with its own adapter |
 | A partner sending metric or differently shaped payloads | A per-partner adapter at the boundary that converts to the canonical event shape |

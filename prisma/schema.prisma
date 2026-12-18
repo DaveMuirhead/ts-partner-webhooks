@@ -1,13 +1,33 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Get a free hosted Postgres database in seconds: `npx create-db`
-
 generator client {
-  provider = "prisma-client"
-  output   = "../src/generated/prisma"
+    provider = "prisma-client"
+    output   = "../src/generated/prisma"
 }
 
 datasource db {
-  provider = "postgresql"
+    provider = "postgresql"
+}
+
+model StoredEvent {
+    eventId      String      @id @map("event_id")
+    partner      String
+    partnerEvent Json        @map("partner_event")
+    status       EventStatus @default(received)
+    attempts     Int         @default(0)
+    lastError    String?     @map("last_error")
+    outcomes     Json?
+    receivedAt   DateTime    @default(now()) @map("received_at") @db.Timestamptz(3)
+    updatedAt    DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+    @@index([status])
+    @@map("stored_events")
+}
+
+enum EventStatus {
+    received
+    processing
+    retrying
+    done
+    failed
+
+    @@map("event_status")
 }
