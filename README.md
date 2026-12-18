@@ -46,10 +46,18 @@ There are a set of sample payloads in ./samples that are used heavily in the tes
 
 ## Running
 
+Start the database:
+
+```bash
+docker compose up -d
+docker compose ps        # STATUS should say "healthy" after a few seconds
+```
+
+Start the app:
 ```bash
 npm install
-npm run dev          # watch mode, port 3000 (override with PORT)
 npm run check        # type check + all tests
+npm run dev          # watch mode, port 3000 (override with PORT)
 ```
 
 Post one of the event payload samples:
