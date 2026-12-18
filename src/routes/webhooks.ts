@@ -4,11 +4,11 @@ import { PartnerSchema } from "../domain/partners";
 import { toIssues } from "./validation";
 import { PartnerEventSchema } from "../domain/events";
 
-export type EnqueueOp = (eventId: string) => void;
+export type EnqueueFn = (eventId: string) => void;
 
 type WebhookRoutesOptions = {
   store: EventStore;
-  enqueue: EnqueueOp;
+  enqueue: EnqueueFn;
 };
 
 export const webhookRoutes: FastifyPluginAsync<WebhookRoutesOptions> = async (
