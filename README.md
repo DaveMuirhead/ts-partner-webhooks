@@ -57,8 +57,50 @@ Post one of the event payload samples:
 ```bash
 curl -i -X POST localhost:3000/webhooks/yardi \
   -H 'content-type: application/json' --data @samples/moved-in.json
+```
+
+You should see **202 Accepted** response like this:
+```
+HTTP/1.1 202 Accepted
+content-type: application/json; charset=utf-8
+content-length: 22
+Date: Fri, 18 Dec 2026 17:13:13 GMT
+Connection: keep-alive
+Keep-Alive: timeout=72
+
+{"eventId":"evt_1001"}
+```
+
+Then post the same payload again. You should see a **200 OK** response like this:
+```
+HTTP/1.1 200 OK
+content-type: application/json; charset=utf-8
+content-length: 39
+Date: Fri, 18 Dec 2026 17:13:15 GMT
+Connection: keep-alive
+Keep-Alive: timeout=72
+
+{"eventId":"evt_1001","duplicate":true}
+```
+
+Now, retrieve the previously posted event:
+
+```bash
 curl -s localhost:3000/events/evt_1001
 ```
+
+You should receive a **200 OK** response like this:
+```
+HTTP/1.1 200 OK
+content-type: application/json; charset=utf-8
+content-length: 380
+Date: Fri, 18 Dec 2026 17:16:35 GMT
+Connection: keep-alive
+Keep-Alive: timeout=72
+
+{"eventId":"evt_1001","partner":"yardi","status":"done","attempts":1,"receivedAt":"2026-12-18T17:13:13.652Z","outcomes":[{"kind":"scored","name":"Biscuit","score":3,"monthlyFee":{"amountCents":5000,"currency":"USD"}},{"kind":"scored","name":"Miso","score":5,"monthlyFee":{"amountCents":0,"currency":"USD"}},{"kind":"sent_to_review","name":"Juniper","reason":"assistance_animal"}]}
+```
+Note the `outcomes` element of the JSON response object. It contains the assessment outcome for each of the animals in the posted event payload.
 
 ## API
 
