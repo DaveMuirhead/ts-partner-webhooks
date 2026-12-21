@@ -141,7 +141,6 @@ describe("worker", () => {
     await vi.advanceTimersByTimeAsync(1_000);
 
     const after = await store.get(storedEvent.eventId);
-    console.log(after);
     expect(after?.status).toBe("done");
     expect(after?.attempts).toBe(1);
     expect(after?.outcomes).toEqual([
