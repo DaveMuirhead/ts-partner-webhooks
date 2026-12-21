@@ -64,8 +64,10 @@ Note: a database called `partner_webhooks_test` for use by `prismaEventStore.tes
 Start the app:
 ```bash
 npm install
-npm run check        # type check + all tests
-npm run dev          # watch mode, port 3000 (override with PORT)
+npm run check         # type check + all tests
+npm run dev           # runs `npm run dev:fastify`
+npm run dev:fastify   # start the service with the Fastify HTTP layer (watch mode, port 3000)
+npm run dev:nest      # start the service with the NestJS HTTP layer
 ```
 
 Post one of the event payload samples:
