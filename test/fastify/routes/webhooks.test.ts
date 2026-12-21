@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { buildApp } from "../../src/app";
-import type { App } from "../../src/app";
-import { InMemoryEventStore } from "../../src/storage/inMemoryEventStore";
-import { setAt, parseSample, readSample } from "../helpers";
+import { buildApp } from "../../../src/fastify/app";
+import type { App } from "../../../src/fastify/app";
+import { InMemoryEventStore } from "../../../src/storage/inMemoryEventStore";
+import { setAt, parseSample, readSample } from "../../helpers";
 
 let store: InMemoryEventStore;
 let app: App;
@@ -17,6 +17,7 @@ beforeEach(async () => {
       enqueue: (id) => {
         enqueued.push(id);
       },
+      reports: { processingStatsByPartner: async () => [] },
     },
     { logger: false },
   );

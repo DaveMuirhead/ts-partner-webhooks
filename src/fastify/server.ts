@@ -4,10 +4,10 @@ import { buildApp } from "./app";
 // import { InMemoryEventStore } from "./storage/inMemoryEventStore";
 import { PrismaPg } from "@prisma/adapter-pg";
 import pino from "pino";
-import { PrismaClient } from "./generated/prisma/client";
-import { createWorker } from "./processing/worker";
-import { PrismaGroupByReports } from "./reporting/prismaGroupByReports";
-import { PrismaEventStore } from "./storage/prismaEventStore";
+import { PrismaClient } from "../generated/prisma/client";
+import { createWorker } from "../processing/worker";
+import { PrismaGroupByReports } from "../reporting/prismaGroupByReports";
+import { PrismaEventStore } from "../storage/prismaEventStore";
 // import { PrismaRawSqlReports } from "./reporting/prismaRawSqlReports";
 
 const logger = pino();

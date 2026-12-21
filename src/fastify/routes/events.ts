@@ -1,5 +1,5 @@
 import type { FastifyPluginAsync } from "fastify";
-import type { EventStore } from "../storage/eventStore";
+import type { EventStore } from "../../storage/eventStore";
 
 type EventRoutesOptions = {
   store: EventStore;

@@ -2,12 +2,12 @@ import Fastify, {
   type FastifyInstance,
   type FastifyServerOptions,
 } from "fastify";
-import type { EventReports } from "./reporting/eventReports";
+import type { EventReports } from "../reporting/eventReports";
 import { eventRoutes } from "./routes/events";
 import { reportRoutes } from "./routes/reports";
 import type { EnqueueFn } from "./routes/webhooks";
 import { webhookRoutes } from "./routes/webhooks";
-import type { EventStore } from "./storage/eventStore";
+import type { EventStore } from "../storage/eventStore";
 
 export type App = FastifyInstance;
 

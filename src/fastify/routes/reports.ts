@@ -1,5 +1,5 @@
 import type { FastifyPluginAsync } from "fastify";
-import type { EventReports } from "../reporting/eventReports";
+import type { EventReports } from "../../reporting/eventReports";
 
 export type ReportFn = (eventId: string) => void;
 

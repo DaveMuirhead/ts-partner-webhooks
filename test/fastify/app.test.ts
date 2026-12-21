@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buildApp } from "../src/app";
-import { InMemoryEventStore } from "../src/storage/inMemoryEventStore";
+import { buildApp } from "../../src/fastify/app";
+import { InMemoryEventStore } from "../../src/storage/inMemoryEventStore";
 
 describe("GET /health", () => {
   it("returns ok", async () => {
