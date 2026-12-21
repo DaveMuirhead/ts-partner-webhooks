@@ -4,6 +4,10 @@ A learning project to get hands-on with TypeScript, its tool chain and some comm
 
 ## Stack
 
+### Phase 1
+
+Basic async webhook processor with an in-memory event store. ✅
+
 | Package | Role |
 | --- | --- |
 | fastify | HTTP server |
@@ -14,9 +18,11 @@ A learning project to get hands-on with TypeScript, its tool chain and some comm
 | vitest | Tests, including fake timers for retry and backoff |
 | prettier | Formatting |
 
-Planned:
- * Prisma + PostgreSQL behind the existing `EventStore` interface.
- * A NestJS version of the HTTP layer over the same domain code
+### Phase 2
+ Prisma + PostgreSQL behind the existing `EventStore` interface. ✅
+ 
+### Phase 3
+ A NestJS version of the HTTP layer over the same domain code
 
 ## Project layout
 
@@ -46,12 +52,14 @@ There are a set of sample payloads in ./samples that are used heavily in the tes
 
 ## Running
 
-Start the database:
+Start the Postgres database (partner_webhooks):
 
 ```bash
 docker compose up -d
 docker compose ps        # STATUS should say "healthy" after a few seconds
 ```
+
+Note: a database called `partner_webhooks_test` for use by `prismaEventStore.test.ts` will automatically be created. See `./docker/postgres-init/01-test-db.sql`.
 
 Start the app:
 ```bash
@@ -174,9 +182,13 @@ Events that are marked `done` but have an animal assessment of `sent_to_review` 
 
 - Webhook endpoint acknowledges fast and processing occurs in the background.
 - Webhook receipt is idempotent by `eventId`. A duplicate webhook returns 200 and is not queued again.
-- `EventStore` is an interface defined in `eventStore.ts` along with the `StoredEvent` and `EventStatus` types it depends on. All methods are async even for the in-memory store so that swapping in a database-backed store is transparent.
+- `EventStore` is an interface defined in `eventStore.ts` along with the `StoredEvent` and `EventStatus` types it depends on. All methods are async even for both the in-memory store.
 - Dependencies like the store and the enqueue function are passed in, not imported. That allows tests to substitute alternate implementations without resorting to mocking. This approach also promotes loose coupling among components. For example, the webhook route doesn't even know about the async worker - it just receives a well-defined `enqueue` function at creation and knows to call that function.
-- Validation occurs at trust boundaries. Inside of the trust boundary, types can be trusted. Zod is used to parse route params and request bodies and verify that they comply with the defined schemas. Zod schemas are the single source of truth and types are obtained via `z.infer` so that the schema and type cannot drift.
+- Validation occurs at trust boundaries. Basically, anything entering the program from outside gets checked once, at the point of entry. Inside of the trust boundary, types can be trusted. Zod schemas are the single source of truth and types are obtained via `z.infer` so that the schema and type cannot drift. In this project, there are a couple of trust boundaries:
+  - HTTP requests (partner name in URL, request body)
+  - Database (when reading data, Zod validates partner, the event JSON, the outcomes JSON)
+  - Configuration in server.ts (PORT, DATABASE_URL)
+  - If there were a real, 3rd party risk scoring (or other) service(s) then responses from those services would also need to be validated
 - It is common for partners to add new/extra fields to their event payloads over time. We probably wouldn't want our integrations to suddenly break because of that, so I used Zod's `object` schema constructor rather than `strictObject`. There are cases where `strictObject` would be the better choice, such as when validating configuration, or when you control both the API endpoint and the API client.
 - Discriminated unions are used everywhere with `assertNever` in each `switch` so adding a variant becomes a compile error at every place that must handle it.
 - I made a number of compiler settings more strict for learning purposes: `strict`, `noUncheckedIndexedAccess`, `noImplicitReturns`, `noUnusedLocals`, `verbatimModuleSyntax`
@@ -190,6 +202,7 @@ Events that are marked `done` but have an animal assessment of `sent_to_review` 
 - Added a small hierarchy of error types rooted in the abstract `ProcessingError` and extended by `TransientError` and `PermanentError`. These two concrete error types drive the whole retry design.
 - Hooked SIGTERM and SIGINT for graceful shutdown. Shutdown closes the HTTP server first so no new events are accepted, then stops the worker, which finishes the in-flight event and cancels pending retries.
 - Tests go through public interfaces only. Randomness is injected, fake timers are used to test retries and factories are used to create test data.
+- Prisma exceptions are converted into application exceptions (DuplicateEventError, EventNotFoundError)
 
 ## Testing
 
@@ -216,7 +229,6 @@ Worker | * Fake timers: success, retry then success, the retry limit, a missing 
 
 | Limitation here | Production approach |
 | --- | --- |
-| In-memory store; everything is lost on restart | PostgreSQL via Prisma behind the same `EventStore` interface |
 | In-memory queue; pending work is lost on restart | A durable queue (SQS with a dead-letter queue), or a periodic sweep that re-enqueues events stuck in `received`/`retrying` |
 | Check-then-save duplicate detection can race | A unique constraint on `eventId`; treat the constraint violation as "duplicate" |
 | No authentication on webhooks | Verify each partner's HMAC signature |
