@@ -1,5 +1,5 @@
+import { DuplicateEventError, EventNotFoundError } from "./errors";
 import type { EventStore, MutableEventFields, StoredEvent } from "./eventStore";
-import { EventNotFoundError } from "./errors";
 
 export class InMemoryEventStore implements EventStore {
   /**
@@ -10,9 +10,10 @@ export class InMemoryEventStore implements EventStore {
   private readonly events = new Map<string, StoredEvent>();
 
   async save(stored: StoredEvent): Promise<void> {
-    // store a deep copy so that mutations of the argument don't affect the stored object
-    const copy = structuredClone(stored);
-    this.events.set(stored.eventId, copy);
+    if (this.events.has(stored.eventId)) {
+      throw new DuplicateEventError(stored.eventId);
+    }
+    this.events.set(stored.eventId, structuredClone(stored));
   }
 
   async get(eventId: string): Promise<StoredEvent | undefined> {

@@ -3,6 +3,7 @@ import type { EventStore, StoredEvent } from "../storage/eventStore";
 import { PartnerSchema } from "../domain/partners";
 import { toIssues } from "./validation";
 import { PartnerEventSchema } from "../domain/events";
+import { DuplicateEventError } from "../storage/errors";
 
 export type EnqueueFn = (eventId: string) => void;
 
@@ -35,13 +36,6 @@ export const webhookRoutes: FastifyPluginAsync<WebhookRoutesOptions> = async (
       }
 
       const eventId = partnerEventResult.data.eventId;
-      // TODO: check then save race condition if multiple webhooks arrive for same eventId simultaneously
-      if (await opts.store.exists(eventId)) {
-        return reply.code(200).send({
-          eventId: eventId,
-          duplicate: true,
-        });
-      }
       const partnerEvent = partnerEventResult.data;
 
       const stored: StoredEvent = {
@@ -52,7 +46,17 @@ export const webhookRoutes: FastifyPluginAsync<WebhookRoutesOptions> = async (
         attempts: 0,
         receivedAt: new Date(),
       };
-      await opts.store.save(stored);
+      try {
+        await opts.store.save(stored);
+      } catch (err) {
+        if (err instanceof DuplicateEventError) {
+          return reply.code(200).send({
+            eventId: eventId,
+            duplicate: true,
+          });
+        }
+        throw err;
+      }
 
       opts.enqueue(eventId);
 
