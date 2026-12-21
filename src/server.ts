@@ -1,10 +1,15 @@
+import "dotenv/config";
 import * as z from "zod";
 import { buildApp } from "./app";
-import { InMemoryEventStore } from "./storage/inMemoryEventStore";
+// import { InMemoryEventStore } from "./storage/inMemoryEventStore";
 import { createWorker } from "./processing/worker";
 import pino from "pino";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient } from "./generated/prisma/client";
+import { PrismaEventStore } from "./storage/prismaEventStore";
 
 const logger = pino();
+
 const port = z.coerce
   .number()
   .int()
@@ -12,12 +17,20 @@ const port = z.coerce
   .max(65535)
   .default(3000)
   .parse(process.env.PORT);
-const store = new InMemoryEventStore();
+
+// const store = new InMemoryEventStore();
+
+const databaseUrl = z.url().parse(process.env.DATABASE_URL);
+const prisma = new PrismaClient({
+  adapter: new PrismaPg({ connectionString: databaseUrl }),
+});
+const store = new PrismaEventStore(prisma);
+
 const worker = createWorker(store, {
   logger: logger.child({ component: "worker" }),
   maxAttempts: 5,
   baseDelayMs: 100,
-  maxDelayMs: 30000 
+  maxDelayMs: 30000,
 });
 const app = await buildApp(
   { store, enqueue: worker.enqueue },
@@ -28,6 +41,7 @@ const shutdown = async (signal: string) => {
   app.log.info({ signal }, "shutting down");
   await app.close(); // stop accepting requests, finish in-flight ones
   await worker.stop(); // finish or cancel in-flight processing
+  await prisma.$disconnect();
   process.exit(0);
 };
 
