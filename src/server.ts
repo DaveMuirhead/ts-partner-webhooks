@@ -2,11 +2,13 @@ import "dotenv/config";
 import * as z from "zod";
 import { buildApp } from "./app";
 // import { InMemoryEventStore } from "./storage/inMemoryEventStore";
-import { createWorker } from "./processing/worker";
-import pino from "pino";
 import { PrismaPg } from "@prisma/adapter-pg";
+import pino from "pino";
 import { PrismaClient } from "./generated/prisma/client";
+import { createWorker } from "./processing/worker";
+import { PrismaGroupByReports } from "./reporting/prismaGroupByReports";
 import { PrismaEventStore } from "./storage/prismaEventStore";
+// import { PrismaRawSqlReports } from "./reporting/prismaRawSqlReports";
 
 const logger = pino();
 
@@ -23,6 +25,7 @@ const port = z.coerce
 const databaseUrl = z.url().parse(process.env.DATABASE_URL);
 const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString: databaseUrl }),
+  log: ["query", "info", "warn", "error"],
 });
 const store = new PrismaEventStore(prisma);
 
@@ -32,8 +35,12 @@ const worker = createWorker(store, {
   baseDelayMs: 100,
   maxDelayMs: 30000,
 });
+
+const reports = new PrismaGroupByReports(prisma);
+// const reports = new PrismaRawSqlReports(prisma);
+
 const app = await buildApp(
-  { store, enqueue: worker.enqueue },
+  { store, enqueue: worker.enqueue, reports: reports },
   { loggerInstance: logger },
 );
 

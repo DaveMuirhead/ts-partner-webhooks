@@ -1,11 +1,15 @@
-import { describe, it, expect } from "vitest";
+import { describe, expect, it } from "vitest";
 import { buildApp } from "../src/app";
 import { InMemoryEventStore } from "../src/storage/inMemoryEventStore";
 
 describe("GET /health", () => {
   it("returns ok", async () => {
     const app = await buildApp(
-      { store: new InMemoryEventStore(), enqueue: () => {} },
+      {
+        store: new InMemoryEventStore(),
+        enqueue: () => {},
+        reports: { processingStatsByPartner: async () => [] },
+      },
       { logger: false },
     );
 

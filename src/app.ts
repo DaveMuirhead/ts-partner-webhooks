@@ -2,15 +2,17 @@ import Fastify, {
   type FastifyInstance,
   type FastifyServerOptions,
 } from "fastify";
-import type { EventStore } from "./storage/eventStore";
-import { webhookRoutes } from "./routes/webhooks";
-import type { EnqueueFn } from "./routes/webhooks";
+import type { EventReports } from "./reporting/eventReports";
 import { eventRoutes } from "./routes/events";
+import { reportRoutes } from "./routes/reports";
+import type { EnqueueFn } from "./routes/webhooks";
+import { webhookRoutes } from "./routes/webhooks";
+import type { EventStore } from "./storage/eventStore";
 
 export type App = FastifyInstance;
 
 export async function buildApp(
-  deps: { store: EventStore; enqueue: EnqueueFn },
+  deps: { store: EventStore; enqueue: EnqueueFn; reports: EventReports },
   opts: FastifyServerOptions = {},
 ): Promise<App> {
   const app = Fastify(opts);
@@ -26,6 +28,11 @@ export async function buildApp(
   });
 
   await app.register(eventRoutes, { prefix: "/events", store: deps.store });
+
+  await app.register(reportRoutes, {
+    prefix: "/reports",
+    reports: deps.reports,
+  });
 
   return app;
 }
