@@ -22,7 +22,7 @@ Basic async webhook processor with an in-memory event store. ✅
  Prisma + PostgreSQL behind the existing `EventStore` interface. ✅
  
 ### Phase 3
- A NestJS version of the HTTP layer over the same domain code
+ A NestJS version of the HTTP layer over the same shared core ✅
 
 ## Project layout
 
@@ -205,6 +205,22 @@ Events that are marked `done` but have an animal assessment of `sent_to_review` 
 - Hooked SIGTERM and SIGINT for graceful shutdown. Shutdown closes the HTTP server first so no new events are accepted, then stops the worker, which finishes the in-flight event and cancels pending retries.
 - Tests go through public interfaces only. Randomness is injected, fake timers are used to test retries and factories are used to create test data.
 - Prisma exceptions are converted into application exceptions (DuplicateEventError, EventNotFoundError)
+
+## Fastify vs NestJS Comparison
+* TL;DR
+  * Plain Fastify wins for small services and fast startup
+  * NestJS’s opinionated application architecture and consistent programming model pays off with larger dev teams and/or many modules.
+* NestJS has first-party integrations beyond HTTP (WebSockets, GraphQL, microservices over Kafka/NATS/gRPC, and a new @nestjs/ai module) along with lots of support for various aspects of security, etc. But, as important as its breadth is the fact that guards, pipes and DI work the same way across all of them. Fastify has plugins for some of these, but each has its own conventions, and Fastify itself is HTTP only.
+* Wiring dependencies
+  * Fastify: built by hand in server.ts (the composition root) and passed to route plugins as options. It's explicit, and plain function calls are easy to follow.
+  * NestJS: a dependency-injection container. Providers are declared in a module, and NestJS creates them in dependency order. Interfaces like EventStore need symbol tokens and useFactory, since TypeScript erases them at runtime.
+* The shared core didn't change. domain/, storage/, processing/ and reporting/ are identical under both frameworks; only the HTTP layer differs.
+* Learning curve
+  * NestJS brings decorators, modules, providers, tokens and lifecycle hooks, more concepts to learn up front, in exchange for a consistent structure across a large codebase.
+  * Fastify is closer to plain TypeScript, with the whatever structure you choose.
+* Errors and status codes
+  * Fastify: the handler sets the status and returns the body (reply.code(404).send(...)).
+  * NestJS: the handler throws built-in exceptions (NotFoundException), and the framework turns them into responses.
 
 ## Testing
 
