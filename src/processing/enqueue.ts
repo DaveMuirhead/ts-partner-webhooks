@@ -1,0 +1,1 @@
+export type EnqueueFn = (eventId: string) => void;

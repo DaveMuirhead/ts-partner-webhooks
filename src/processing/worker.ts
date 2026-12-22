@@ -125,3 +125,5 @@ export const createWorker = (store: EventStore, options: WorkerOptions) => {
 
   return { enqueue, stop, deadLetters };
 };
+
+export type EventWorker = ReturnType<typeof createWorker>;

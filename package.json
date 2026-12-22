@@ -10,7 +10,7 @@
     "predev:nest": "npm run db:migrate",
     "dev": "npm run dev:fastify",
     "dev:fastify": "tsx watch src/fastify/server.ts",
-    "dev:nest": "tsx watch src/nest/main.ts",
+    "dev:nest": "tsx watch --env-file=.env --import reflect-metadata src/nest/main.ts",
     "start": "npm run start:fastify",
     "start:fastify": "tsx src/fastify/server.ts",
     "start:nest": "tsx src/nest/main.ts",

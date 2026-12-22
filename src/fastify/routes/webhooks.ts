@@ -1,11 +1,10 @@
 import type { FastifyPluginAsync } from "fastify";
-import type { EventStore, StoredEvent } from "../../storage/eventStore";
-import { PartnerSchema } from "../../domain/partners";
-import { toIssues } from "./validation";
 import { PartnerEventSchema } from "../../domain/events";
+import { PartnerSchema } from "../../domain/partners";
+import type { EnqueueFn } from "../../processing/enqueue";
 import { DuplicateEventError } from "../../storage/errors";
-
-export type EnqueueFn = (eventId: string) => void;
+import type { EventStore, StoredEvent } from "../../storage/eventStore";
+import { toIssues } from "../../http/validation";
 
 type WebhookRoutesOptions = {
   store: EventStore;

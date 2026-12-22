@@ -12,10 +12,9 @@ export const reportRoutes: FastifyPluginAsync<ReportRoutesOptions> = async (
   opts,
 ) => {
   app.get("/partner-processing-stats", async (request, reply) => {
-    const stats = await opts.reports.processingStatsByPartner();
-    return reply.code(202).send({
-      generated: new Date().toISOString(),
-      stats: stats,
-    });
+    return {
+      generatedAt: new Date().toISOString(),
+      stats: await opts.reports.processingStatsByPartner(),
+    };
   });
 };
