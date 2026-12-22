@@ -248,7 +248,6 @@ Worker | * Fake timers: success, retry then success, the retry limit, a missing 
 | Limitation here | Production approach |
 | --- | --- |
 | In-memory queue; pending work is lost on restart | A durable queue (SQS with a dead-letter queue), or a periodic sweep that re-enqueues events stuck in `received`/`retrying` |
-| Check-then-save duplicate detection can race | A unique constraint on `eventId`; treat the constraint violation as "duplicate" |
 | No authentication on webhooks | Verify each partner's HMAC signature |
 | Dead letters are an in-memory list | Persisted, with tooling to inspect and replay |
 | Single worker, one event at a time | Concurrency limit, or several workers sharing a queue |
